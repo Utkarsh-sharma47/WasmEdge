@@ -709,6 +709,58 @@ TEST(ParseSubcommand, OutputTagSection) {
   EXPECT_TRUE(containsNone(R.Stdout, {"Table[", "Memory[", "Start:", "Element[",
                                       "DataCount section", "Data["}));
 }
+
+TEST(ParseSubcommand, OutputMemoryAndTableLimitFlags) {
+  std::array<uint8_t, 20> I64Only{0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00,
+                                  0x00, 0x04, 0x04, 0x01, 0x70, 0x04, 0x01,
+                                  0x05, 0x04, 0x01, 0x05, 0x01, 0x02};
+  std::string I64Path =
+      writeWasmToFile(I64Only.data(), I64Only.size(), "limits_i64.wasm");
+  auto I64 = callParseCaptureStdout({I64Path.c_str()});
+  std::filesystem::remove(I64Path);
+  ASSERT_EQ(I64.ExitCode, EXIT_SUCCESS);
+  EXPECT_TRUE(containsAll(
+      I64.Stdout, {"Table[1]:", " - table[0] type=ref_null func initial=1 i64",
+                   "Memory[1]:", " - memory[0] pages: initial=1 max=2 i64"}));
+  EXPECT_TRUE(containsNone(I64.Stdout, {"shared"}));
+
+  std::array<uint8_t, 104> Limits{
+      0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x02, 0x45, 0x05, 0x03,
+      0x65, 0x6e, 0x76, 0x06, 0x6d, 0x73, 0x68, 0x61, 0x72, 0x65, 0x02, 0x03,
+      0x01, 0x02, 0x03, 0x65, 0x6e, 0x76, 0x04, 0x6d, 0x69, 0x36, 0x34, 0x02,
+      0x04, 0x08, 0x03, 0x65, 0x6e, 0x76, 0x05, 0x6d, 0x62, 0x6f, 0x74, 0x68,
+      0x02, 0x07, 0x01, 0x04, 0x03, 0x65, 0x6e, 0x76, 0x04, 0x74, 0x69, 0x36,
+      0x34, 0x01, 0x70, 0x04, 0x02, 0x03, 0x65, 0x6e, 0x76, 0x06, 0x6d, 0x6e,
+      0x6f, 0x6d, 0x61, 0x78, 0x02, 0x02, 0x0b, 0x04, 0x08, 0x02, 0x70, 0x05,
+      0x07, 0x08, 0x70, 0x00, 0x01, 0x05, 0x0d, 0x03, 0x05, 0x03, 0x09, 0x01,
+      0x05, 0x06, 0x04, 0x80, 0x80, 0x80, 0x80, 0x10};
+  std::string Path =
+      writeWasmToFile(Limits.data(), Limits.size(), "limits_flags.wasm");
+  auto R = callParseCaptureStdout({"--enable-threads", Path.c_str()});
+  std::filesystem::remove(Path);
+  ASSERT_EQ(R.ExitCode, EXIT_SUCCESS);
+  EXPECT_TRUE(containsAll(
+      R.Stdout,
+      {"Import[5]:", " - memory[0] pages: initial=1 max=2 shared <- env.mshare",
+       " - memory[1] pages: initial=8 i64 <- env.mi64",
+       " - memory[2] pages: initial=1 max=4 shared i64 <- env.mboth",
+       " - table[0] i64 <- env.ti64",
+       " - memory[3] pages: initial=11 shared <- env.mnomax",
+       "Table[2]:", " - table[1] type=ref_null func initial=7 max=8 i64",
+       " - table[2] type=ref_null func initial=1\n",
+       "Memory[3]:", " - memory[4] pages: initial=3 max=9 i64",
+       " - memory[5] pages: initial=5 max=6\n",
+       " - memory[6] pages: initial=4294967296 i64"}));
+  EXPECT_TRUE(containsNone(
+      R.Stdout,
+      {"initial=1 max=2 shared i64", "initial=8 i64 shared", "initial=8 shared",
+       "initial=11 shared i64", "initial=3 max=9 shared",
+       "initial=5 max=6 shared", "initial=5 max=6 i64",
+       "initial=4294967296 shared",
+       "table[1] type=ref_null func initial=7 max=8 i64 shared",
+       "table[2] type=ref_null func initial=1 i64",
+       "table[2] type=ref_null func initial=1 shared", "table[0] shared"}));
+}
 #endif
 
 // ---------------------------------------------------------------------------

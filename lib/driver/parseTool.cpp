@@ -117,6 +117,13 @@ std::string getElemEntryStr(const AST::Expression &Expr) {
   }
 }
 
+void printLimitFlags(const AST::Limit &Lim) {
+  if (Lim.isShared())
+    fmt::print(" shared");
+  if (Lim.is64())
+    fmt::print(" i64");
+}
+
 } // namespace
 
 int ParseTool(struct DriverToolOptions &Opt) noexcept {
@@ -231,13 +238,15 @@ int ParseTool(struct DriverToolOptions &Opt) noexcept {
                    Limit.getMin());
         if (Limit.hasMax())
           fmt::print(" max={}", Limit.getMax());
+        printLimitFlags(Limit);
         fmt::print(" <- {}.{}\n", Imp.getModuleName(), Imp.getExternalName());
         ImpMemIdx++;
         break;
       }
       case ExternalType::Table:
-        fmt::print(" - table[{}] <- {}.{}\n", ImpTableIdx, Imp.getModuleName(),
-                   Imp.getExternalName());
+        fmt::print(" - table[{}]", ImpTableIdx);
+        printLimitFlags(Imp.getExternalTableType().getLimit());
+        fmt::print(" <- {}.{}\n", Imp.getModuleName(), Imp.getExternalName());
         ImpTableIdx++;
         break;
       case ExternalType::Global: {
@@ -283,6 +292,7 @@ int ParseTool(struct DriverToolOptions &Opt) noexcept {
                  Lim.getMin());
       if (Lim.hasMax())
         fmt::print(" max={}", Lim.getMax());
+      printLimitFlags(Lim);
       fmt::print("\n");
     }
   }
@@ -297,6 +307,7 @@ int ParseTool(struct DriverToolOptions &Opt) noexcept {
       fmt::print(" - memory[{}] pages: initial={}", Idx, Lim.getMin());
       if (Lim.hasMax())
         fmt::print(" max={}", Lim.getMax());
+      printLimitFlags(Lim);
       fmt::print("\n");
     }
   }
