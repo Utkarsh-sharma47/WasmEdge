@@ -244,9 +244,8 @@ int ParseTool(struct DriverToolOptions &Opt) noexcept {
         break;
       }
       case ExternalType::Table:
-        fmt::print(" - table[{}]", ImpTableIdx);
-        printLimitFlags(Imp.getExternalTableType().getLimit());
-        fmt::print(" <- {}.{}\n", Imp.getModuleName(), Imp.getExternalName());
+        fmt::print(" - table[{}] <- {}.{}\n", ImpTableIdx, Imp.getModuleName(),
+                   Imp.getExternalName());
         ImpTableIdx++;
         break;
       case ExternalType::Global: {
