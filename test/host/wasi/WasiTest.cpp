@@ -4564,6 +4564,58 @@ TEST(WasiTest, Preopen) {
       EXPECT_EQ(GuestName(), "root/cache"sv);
       Env.fini();
     }
+
+    {
+      Env.init({"/./cache:" + Root.string()}, "test"s, {}, {});
+      EXPECT_EQ(GuestName(), "cache"sv);
+      EXPECT_TRUE(Env.open("/cache/data.txt", NoFlags, __WASI_RIGHTS_FD_READ,
+                           NoFdFlags));
+      Env.fini();
+    }
+
+    {
+      Env.init({"/a/b/./c:" + Root.string()}, "test"s, {}, {});
+      EXPECT_EQ(GuestName(), "a/b/c"sv);
+      EXPECT_TRUE(Env.open("/a/b/c/data.txt", NoFlags, __WASI_RIGHTS_FD_READ,
+                           NoFdFlags));
+      Env.fini();
+    }
+
+    {
+      Env.init({"/a/b/./../c:" + Root.string()}, "test"s, {}, {});
+      EXPECT_EQ(GuestName(), "a/c"sv);
+      EXPECT_TRUE(
+          Env.open("/a/c/data.txt", NoFlags, __WASI_RIGHTS_FD_READ, NoFdFlags));
+      auto WrongDir = Env.open("/a/b/c/data.txt", NoFlags,
+                               __WASI_RIGHTS_FD_READ, NoFdFlags);
+      ASSERT_FALSE(WrongDir);
+      EXPECT_EQ(WrongDir.error(), __WASI_ERRNO_NOTCAPABLE);
+      Env.fini();
+    }
+
+    {
+      Env.init({"/a/b/.:" + Root.string()}, "test"s, {}, {});
+      EXPECT_EQ(GuestName(), "a/b"sv);
+      EXPECT_TRUE(
+          Env.open("/a/b/data.txt", NoFlags, __WASI_RIGHTS_FD_READ, NoFdFlags));
+      Env.fini();
+    }
+
+    {
+      Env.init({".:" + Root.string()}, "test"s, {}, {});
+      EXPECT_EQ(GuestName(), "."sv);
+      EXPECT_TRUE(
+          Env.open("data.txt", NoFlags, __WASI_RIGHTS_FD_READ, NoFdFlags));
+      Env.fini();
+    }
+
+    {
+      Env.init({"/.:" + Root.string()}, "test"s, {}, {});
+      EXPECT_EQ(GuestName(), "/"sv);
+      EXPECT_TRUE(
+          Env.open("/data.txt", NoFlags, __WASI_RIGHTS_FD_READ, NoFdFlags));
+      Env.fini();
+    }
   }
 
   // Rejects unknown mode.

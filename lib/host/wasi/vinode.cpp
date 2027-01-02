@@ -53,6 +53,9 @@ VINode::fromFd(int32_t Fd, __wasi_rights_t FRB, __wasi_rights_t FRI) {
 }
 std::string VINode::canonicalGuest(std::string_view Path) {
   std::vector<std::string_view> Parts;
+  const bool IsAbsolute = !Path.empty() && Path.front() == '/';
+  bool HasDot = false;
+  bool HasParent = false;
 
   while (!Path.empty() && Path.front() == '/') {
     Path = Path.substr(1);
@@ -64,11 +67,14 @@ std::string VINode::canonicalGuest(std::string_view Path) {
     while (!Remain.empty() && Remain.front() == '/') {
       Remain = Remain.substr(1);
     }
-    if (Part.front() == '.' && Part.size() == 2 && Part[1] == '.') {
+    if (Part == ".."sv) {
+      HasParent = true;
       if (!Parts.empty()) {
         Parts.pop_back();
       }
-    } else if (Part != "."sv || Parts.size() != 1) {
+    } else if (Part == "."sv) {
+      HasDot = true;
+    } else {
       Parts.push_back(Part);
     }
     if (Remain.empty()) {
@@ -77,6 +83,9 @@ std::string VINode::canonicalGuest(std::string_view Path) {
     Path = Remain;
   }
   if (Parts.empty()) {
+    if (!IsAbsolute && HasDot && !HasParent) {
+      return "."s;
+    }
     Parts.push_back({});
   }
 
